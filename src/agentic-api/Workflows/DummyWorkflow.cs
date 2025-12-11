@@ -11,12 +11,12 @@ public class DummyWorkflowFactory
 {
     private readonly ILogger<DummyChatInputExecutor> _inputLogger;
     private readonly ILogger<GreetingExecutor> _greetingLogger;
-    private readonly IChatClient _chatClient;
+    private readonly IChatClient? _chatClient;
 
     public DummyWorkflowFactory(
         ILogger<DummyChatInputExecutor> chatInputLogger,
         ILogger<GreetingExecutor> greetingLogger,
-        IChatClient chatClient)
+        IChatClient? chatClient = null)
     {
         _inputLogger = chatInputLogger;
         _greetingLogger = greetingLogger;
@@ -88,19 +88,19 @@ public sealed class DummyChatInputExecutor : Executor
 public sealed class GreetingExecutor : Executor<UserInputEvent, AgentRunResponse>
 {
     private readonly ILogger<GreetingExecutor> _logger;
-    private readonly AIAgent _agent;
+    private readonly AIAgent? _agent;
 
-    public GreetingExecutor(ILogger<GreetingExecutor> logger, IChatClient chatClient) : base("Greeting")
+    public GreetingExecutor(ILogger<GreetingExecutor> logger, IChatClient? chatClient) : base("Greeting")
     {
         _logger = logger;
-        _agent = new ChatClientAgent(chatClient, new ChatClientAgentOptions
+        _agent = chatClient != null ? new ChatClientAgent(chatClient, new ChatClientAgentOptions
         {
             Name = "GreetingAgent",
             ChatOptions = new ChatOptions
             {
                 Instructions = "You are a friendly AI assistant. Greet the user warmly and respond to their message with enthusiasm."
             }
-        });
+        }) : null;
     }
 
     public override async ValueTask<AgentRunResponse> HandleAsync(
@@ -111,6 +111,13 @@ public sealed class GreetingExecutor : Executor<UserInputEvent, AgentRunResponse
         try
         {
             _logger.LogInformation("Greeting executor received: {Input}", input.Input);
+            
+            if (_agent == null)
+            {
+                _logger.LogInformation("AI agent not available, returning simple greeting");
+                return new AgentRunResponse { Text = $"Hello! You said: {input.Input}. I'm running without AI capabilities right now." };
+            }
+            
             _logger.LogInformation("Calling AI agent to generate greeting response");
 
             var response = await _agent.RunAsync(new ChatMessage(ChatRole.User, input.Input), cancellationToken: cancellationToken);
@@ -131,10 +138,10 @@ public sealed class GreetingExecutor : Executor<UserInputEvent, AgentRunResponse
 
 public class UserInputEvent
 {
-    public string Input { get; set; }
+    public required string Input { get; set; }
 }
 
 public class AgentRunResponse
 {
-    public string Text { get; set; }
+    public required string Text { get; set; }
 }

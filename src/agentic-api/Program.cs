@@ -21,9 +21,9 @@ builder.Services.AddControllers()
         options.JsonSerializerOptions.DictionaryKeyPolicy = JsonNamingPolicy.CamelCase;
     });
 
-// Add API Explorer and OpenAPI
-builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddSwaggerGen();
+// Add API Explorer and OpenAPI - Temporarily disabled
+// builder.Services.AddEndpointsApiExplorer();
+// builder.Services.AddSwaggerGen();
 
 // Add Health Checks
 builder.Services.AddHealthChecks()
@@ -46,8 +46,22 @@ builder.Services.AddCors(options =>
     });
 });
 
-// Add application services
-builder.Services.AddApplicationServices(builder.Configuration);
+// Get Azure OpenAI configuration early
+string? endpoint = builder.Configuration["AZURE_OPENAI_ENDPOINT"];
+string? deploymentName = builder.Configuration["AZURE_OPENAI_DEPLOYMENT_NAME"];
+
+// Add application services conditionally
+if (!string.IsNullOrEmpty(endpoint) && !string.IsNullOrEmpty(deploymentName))
+{
+    // Full services with AI
+    builder.Services.AddApplicationServices(builder.Configuration);
+}
+else
+{
+    // Basic services without AI
+    builder.Services.AddBusinessServices();
+    builder.Services.AddAgentServicesWithoutAI();
+}
 builder.Services.AddApplicationConfiguration(builder.Configuration);
 
 builder.Logging.ClearProviders();
@@ -56,28 +70,33 @@ builder.Logging.AddConsole();
 builder.Services.AddHttpClient().AddLogging();
 builder.Services.AddAGUI();
 
-string endpoint = builder.Configuration["AZURE_OPENAI_ENDPOINT"]
-    ?? throw new InvalidOperationException("AZURE_OPENAI_ENDPOINT is not set.");
+// Register IChatClient only if Azure OpenAI is configured
+if (!string.IsNullOrEmpty(endpoint) && !string.IsNullOrEmpty(deploymentName))
+{
+    builder.Services.AddSingleton(_ =>
+        new AzureOpenAIClient(new Uri(endpoint), new DefaultAzureCredential())
+            .GetChatClient(deploymentName)
+            .AsIChatClient());
+}
+else
+{
+    Console.WriteLine("Azure OpenAI not configured - running without AI services");
+}
 
-string deploymentName = builder.Configuration["AZURE_OPENAI_DEPLOYMENT_NAME"]
-    ?? throw new InvalidOperationException("AZURE_OPENAI_DEPLOYMENT_NAME is not set.");
-
-// Register IChatClient
-builder.Services.AddSingleton(_ =>
-    new AzureOpenAIClient(new Uri(endpoint), new DefaultAzureCredential())
-        .GetChatClient(deploymentName)
-        .AsIChatClient());
-
-// Register the dummy workflow factory
+// Register the dummy workflow factory (always available)
 builder.Services.AddSingleton<DummyWorkflowFactory>();
 
-builder.Services.AddOpenAIResponses();
-builder.Services.AddOpenAIConversations();
+// Only register AI-dependent services if Azure OpenAI is configured
+if (!string.IsNullOrEmpty(endpoint) && !string.IsNullOrEmpty(deploymentName))
+{
+    builder.Services.AddOpenAIResponses();
+    builder.Services.AddOpenAIConversations();
 
-builder.AddWorkflow("DummyWorkflow" , (sp, name) => {
-    var factory = sp.GetRequiredService<DummyWorkflowFactory>();
-    return factory.BuildWorkflow("DummyWorkflow");
-}).AddAsAIAgent();
+    builder.AddWorkflow("DummyWorkflow" , (sp, name) => {
+        var factory = sp.GetRequiredService<DummyWorkflowFactory>();
+        return factory.BuildWorkflow("DummyWorkflow");
+    }).AddAsAIAgent();
+}
 
 var app = builder.Build();
 
@@ -86,12 +105,13 @@ app.UseMiddleware<ErrorHandlingMiddleware>();
 
 if (app.Environment.IsDevelopment())
 {
-    app.UseSwagger();
-    app.UseSwaggerUI(c =>
-    {
-        c.SwaggerEndpoint("/swagger/v1/swagger.json", "Marketing Agents API v1");
-        c.RoutePrefix = "swagger";
-    });
+    // Temporarily disabled Swagger
+    // app.UseSwagger();
+    // app.UseSwaggerUI(c =>
+    // {
+    //     c.SwaggerEndpoint("/swagger/v1/swagger.json", "Marketing Agents API v1");
+    //     c.RoutePrefix = "swagger";
+    // });
     
     // Map DevUI endpoint to /devui
     app.MapDevUI();
@@ -107,16 +127,24 @@ app.MapHealthChecks("/health");
 // Map Controllers
 app.MapControllers();
 
-// Get the dummy workflow and convert it to an agent
-var dummyWorkflowFactory = app.Services.GetRequiredService<DummyWorkflowFactory>();
-var dummyWorkflow = dummyWorkflowFactory.BuildWorkflow("DummyWorkflow");
-var dummyAgent = new AGUIWorkflowAgent(dummyWorkflow.AsAgent(name: "DummyWorkflow"));
+// Only set up AGUI features if Azure OpenAI is configured
+if (!string.IsNullOrEmpty(endpoint) && !string.IsNullOrEmpty(deploymentName))
+{
+    // Get the dummy workflow and convert it to an agent
+    var dummyWorkflowFactory = app.Services.GetRequiredService<DummyWorkflowFactory>();
+    var dummyWorkflow = dummyWorkflowFactory.BuildWorkflow("DummyWorkflow");
+    var dummyAgent = new AGUIWorkflowAgent(dummyWorkflow.AsAgent(name: "DummyWorkflow"));
 
-app.MapOpenAIResponses();
-app.MapOpenAIConversations();
+    app.MapOpenAIResponses();
+    app.MapOpenAIConversations();
 
-// Map the dummy workflow agent to the AGUI chat endpoint
-app.MapAGUI("/chat", dummyAgent);
+    // Map the dummy workflow agent to the AGUI chat endpoint
+    app.MapAGUI("/chat", dummyAgent);
+}
+else
+{
+    Console.WriteLine("AGUI chat interface disabled - Azure OpenAI not configured");
+}
 
 app.Logger.LogInformation("Marketing Agents API started successfully");
 app.Logger.LogInformation("Health checks available at: /health");

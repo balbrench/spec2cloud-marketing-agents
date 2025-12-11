@@ -36,11 +36,15 @@ public static class ServiceCollectionExtensions
     /// </summary>
     public static IServiceCollection AddAzureAIServices(this IServiceCollection services, IConfiguration configuration)
     {
-        string endpoint = configuration["AZURE_OPENAI_ENDPOINT"]
-            ?? throw new InvalidOperationException("AZURE_OPENAI_ENDPOINT is not set.");
-
-        string deploymentName = configuration["AZURE_OPENAI_DEPLOYMENT_NAME"]
-            ?? throw new InvalidOperationException("AZURE_OPENAI_DEPLOYMENT_NAME is not set.");
+        string? endpoint = configuration["AZURE_OPENAI_ENDPOINT"];
+        string? deploymentName = configuration["AZURE_OPENAI_DEPLOYMENT_NAME"];
+        
+        // Skip Azure OpenAI registration if not configured (for local development)
+        if (string.IsNullOrEmpty(endpoint) || string.IsNullOrEmpty(deploymentName))
+        {
+            Console.WriteLine("Azure OpenAI not configured - skipping AI services registration");
+            return services;
+        }
 
         // Register IChatClient with managed identity
         services.AddSingleton<IChatClient>(_ =>
@@ -59,15 +63,26 @@ public static class ServiceCollectionExtensions
     /// </summary>
     public static IServiceCollection AddAgentServices(this IServiceCollection services)
     {
-        // Add Microsoft Agent Framework services
-        services.AddOpenAIResponses();
-        services.AddOpenAIConversations();
+        // Only add agent services if we have AI capabilities
+        var serviceProvider = services.BuildServiceProvider();
+        var hasChatClient = serviceProvider.GetService<IChatClient>() != null;
         
-        // Register agent service interface
-        services.AddScoped<IAgentService, AgentService>();
-        
-        // Register Microsoft Agent Framework AI Agent
-        services.AddScoped<Microsoft.Agents.AI.AIAgent>();
+        if (hasChatClient)
+        {
+            // Add Microsoft Agent Framework services
+            services.AddOpenAIResponses();
+            services.AddOpenAIConversations();
+            
+            // Register agent service interface (from IAgentService.cs)
+            services.AddScoped<agentic_api.Services.IAgentService, agentic_api.Services.AgentService>();
+            
+            // Register Microsoft Agent Framework AI Agent
+            services.AddScoped<Microsoft.Agents.AI.AIAgent>();
+        }
+        else
+        {
+            Console.WriteLine("No chat client configured - skipping agent services");
+        }
         
         // Register marketing agents
         services.AddScoped<ICampaignPlannerAgent, CampaignPlannerAgent>();
@@ -82,12 +97,26 @@ public static class ServiceCollectionExtensions
     }
 
     /// <summary>
+    /// Registers agent services without AI capabilities (for local development)
+    /// </summary>
+    public static IServiceCollection AddAgentServicesWithoutAI(this IServiceCollection services)
+    {
+        // Register a dummy agent service that returns "AI not configured" responses
+        services.AddScoped<agentic_api.Services.IAgentService, agentic_api.Services.DummyAgentService>();
+        
+        // Skip individual agent registrations since they require AI
+        Console.WriteLine("Individual marketing agents disabled - Azure OpenAI not configured");
+        
+        return services;
+    }
+
+    /// <summary>
     /// Registers business logic services
     /// </summary>
     public static IServiceCollection AddBusinessServices(this IServiceCollection services)
     {
-        // Register campaign services
-        services.AddScoped<ICampaignService, CampaignService>();
+        // Register campaign services (from ICampaignService.cs)
+        services.AddScoped<agentic_api.Services.ICampaignService, agentic_api.Services.CampaignService>();
         
         return services;
     }
