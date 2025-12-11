@@ -96,7 +96,10 @@ public sealed class GreetingExecutor : Executor<UserInputEvent, AgentRunResponse
         _agent = new ChatClientAgent(chatClient, new ChatClientAgentOptions
         {
             Name = "GreetingAgent",
-            Instructions = "You are a friendly AI assistant. Greet the user warmly and respond to their message with enthusiasm."
+            ChatOptions = new ChatOptions
+            {
+                Instructions = "You are a friendly AI assistant. Greet the user warmly and respond to their message with enthusiasm."
+            }
         });
     }
 

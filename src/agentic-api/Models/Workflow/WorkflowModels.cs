@@ -1,0 +1,376 @@
+using AgenticApi.Models.Agents;
+using AgenticApi.Models.Requirements;
+using AgenticApi.Models.Technical;
+using System.ComponentModel.DataAnnotations;
+
+namespace AgenticApi.Models.Workflow;
+
+/// <summary>
+/// Request model for executing a marketing workflow
+/// </summary>
+public class WorkflowExecutionRequest
+{
+    /// <summary>
+    /// Unique identifier for the campaign
+    /// </summary>
+    [Required]
+    public string CampaignId { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Business objective for the campaign
+    /// </summary>
+    [Required]
+    public string BusinessObjective { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Target audience description
+    /// </summary>
+    [Required]
+    public string TargetAudience { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Campaign budget
+    /// </summary>
+    [Required]
+    [Range(0.01, double.MaxValue, ErrorMessage = "Budget must be greater than 0")]
+    public decimal Budget { get; set; }
+
+    /// <summary>
+    /// Campaign timeline information
+    /// </summary>
+    [Required]
+    public CampaignTimeline Timeline { get; set; } = new();
+
+    /// <summary>
+    /// Brand guidelines to follow
+    /// </summary>
+    [Required]
+    public BrandGuidelines BrandGuidelines { get; set; } = new();
+
+    /// <summary>
+    /// Required marketing channels
+    /// </summary>
+    public List<string> RequiredChannels { get; set; } = new();
+
+    /// <summary>
+    /// Geographic targets for the campaign
+    /// </summary>
+    public List<string> GeographicTargets { get; set; } = new();
+
+    /// <summary>
+    /// Performance targets for the campaign
+    /// </summary>
+    public Dictionary<string, double> PerformanceTargets { get; set; } = new();
+
+    /// <summary>
+    /// Campaign planning requirements
+    /// </summary>
+    public Requirements.PlanningRequirements? PlanningRequirements { get; set; }
+
+    /// <summary>
+    /// Copywriting requirements
+    /// </summary>
+    public CopywritingRequirements? CopywritingRequirements { get; set; }
+
+    /// <summary>
+    /// Design requirements
+    /// </summary>
+    public DesignRequirements? DesignRequirements { get; set; }
+
+    /// <summary>
+    /// Technical specifications
+    /// </summary>
+    public TechnicalSpecifications? TechnicalSpecs { get; set; }
+
+    /// <summary>
+    /// Review criteria for campaign evaluation
+    /// </summary>
+    public List<ReviewCriterion> ReviewCriteria { get; set; } = new();
+
+    /// <summary>
+    /// Quality standards to maintain
+    /// </summary>
+    public QualityStandards? QualityStandards { get; set; }
+
+    /// <summary>
+    /// Market context information
+    /// </summary>
+    public Dictionary<string, object> MarketContext { get; set; } = new();
+
+    /// <summary>
+    /// Competitive context information
+    /// </summary>
+    public Dictionary<string, string> CompetitiveContext { get; set; } = new();
+
+    /// <summary>
+    /// User who requested the workflow
+    /// </summary>
+    public string? RequestedBy { get; set; }
+
+    /// <summary>
+    /// Priority level of the workflow
+    /// </summary>
+    public string? Priority { get; set; }
+
+    /// <summary>
+    /// Additional configuration options
+    /// </summary>
+    public Dictionary<string, object> Configuration { get; set; } = new();
+}
+
+/// <summary>
+/// Result of a workflow execution
+/// </summary>
+public class WorkflowResult
+{
+    /// <summary>
+    /// Unique workflow identifier
+    /// </summary>
+    public string WorkflowId { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Campaign identifier
+    /// </summary>
+    public string CampaignId { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Whether the workflow completed successfully
+    /// </summary>
+    public bool IsSuccess { get; set; }
+
+    /// <summary>
+    /// Final workflow status
+    /// </summary>
+    public WorkflowStatus Status { get; set; }
+
+    /// <summary>
+    /// Total time spent processing the workflow
+    /// </summary>
+    public TimeSpan TotalProcessingTime { get; set; }
+
+    /// <summary>
+    /// List of completed steps
+    /// </summary>
+    public List<string> CompletedSteps { get; set; } = new();
+
+    /// <summary>
+    /// Error message if the workflow failed
+    /// </summary>
+    public string? ErrorMessage { get; set; }
+
+    /// <summary>
+    /// Detailed error information
+    /// </summary>
+    public string? ErrorDetails { get; set; }
+
+    /// <summary>
+    /// List of errors encountered during execution
+    /// </summary>
+    public List<string> Errors { get; set; } = new();
+
+    /// <summary>
+    /// Warnings generated during execution
+    /// </summary>
+    public List<string> Warnings { get; set; } = new();
+
+    /// <summary>
+    /// Generated workflow outputs
+    /// </summary>
+    public WorkflowOutputs? Results { get; set; }
+}
+
+/// <summary>
+/// Complete outputs from the workflow execution
+/// </summary>
+public class WorkflowOutputs
+{
+    /// <summary>
+    /// Campaign plan generated by the planner agent
+    /// </summary>
+    public CampaignPlanOutput? CampaignPlan { get; set; }
+
+    /// <summary>
+    /// Copy assets generated by the copywriter agent
+    /// </summary>
+    public CopywriterOutput? CopyAssets { get; set; }
+
+    /// <summary>
+    /// Design assets generated by the designer agent
+    /// </summary>
+    public DesignerOutput? DesignAssets { get; set; }
+
+    /// <summary>
+    /// Review results from the reviewer agent
+    /// </summary>
+    public ReviewerOutput? ReviewResults { get; set; }
+}
+
+/// <summary>
+/// Response containing workflow status information
+/// </summary>
+public class WorkflowStatusResponse
+{
+    /// <summary>
+    /// Unique workflow identifier
+    /// </summary>
+    public string WorkflowId { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Current workflow status
+    /// </summary>
+    public WorkflowStatus Status { get; set; }
+
+    /// <summary>
+    /// Current step being executed
+    /// </summary>
+    public string CurrentStep { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Progress percentage (0.0 to 1.0)
+    /// </summary>
+    public double Progress { get; set; }
+
+    /// <summary>
+    /// Time spent processing so far
+    /// </summary>
+    public TimeSpan ProcessingTime { get; set; }
+
+    /// <summary>
+    /// Status message
+    /// </summary>
+    public string Message { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Results of individual steps
+    /// </summary>
+    public Dictionary<string, object> StepResults { get; set; } = new();
+}
+
+/// <summary>
+/// Health status of the workflow system
+/// </summary>
+public class WorkflowHealthStatus
+{
+    /// <summary>
+    /// Overall health status
+    /// </summary>
+    public bool IsHealthy { get; set; }
+
+    /// <summary>
+    /// Number of active workflows
+    /// </summary>
+    public int ActiveWorkflows { get; set; }
+
+    /// <summary>
+    /// Available capacity for new workflows
+    /// </summary>
+    public int AvailableCapacity { get; set; }
+
+    /// <summary>
+    /// Maximum workflow capacity
+    /// </summary>
+    public int MaxCapacity { get; set; }
+
+    /// <summary>
+    /// Health status of individual agents
+    /// </summary>
+    public Dictionary<string, bool> AgentHealth { get; set; } = new();
+
+    /// <summary>
+    /// Count of workflows by status
+    /// </summary>
+    public Dictionary<string, int> WorkflowsByStatus { get; set; } = new();
+}
+
+/// <summary>
+/// Summary information about a workflow
+/// </summary>
+public class WorkflowSummary
+{
+    /// <summary>
+    /// Unique workflow identifier
+    /// </summary>
+    public string WorkflowId { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Campaign identifier
+    /// </summary>
+    public string CampaignId { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Current workflow status
+    /// </summary>
+    public WorkflowStatus Status { get; set; }
+
+    /// <summary>
+    /// Current step being executed
+    /// </summary>
+    public string CurrentStep { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Progress percentage (0.0 to 1.0)
+    /// </summary>
+    public double Progress { get; set; }
+
+    /// <summary>
+    /// When the workflow started
+    /// </summary>
+    public DateTime StartedAt { get; set; }
+
+    /// <summary>
+    /// Time spent processing
+    /// </summary>
+    public TimeSpan ProcessingTime { get; set; }
+}
+
+/// <summary>
+/// Review criterion for campaign evaluation
+/// </summary>
+public class ReviewCriterion
+{
+    /// <summary>
+    /// Name of the review criterion
+    /// </summary>
+    public string Name { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Weight of this criterion in the overall score
+    /// </summary>
+    public double Weight { get; set; }
+
+    /// <summary>
+    /// Minimum score required to pass this criterion
+    /// </summary>
+    public double PassingThreshold { get; set; }
+
+    /// <summary>
+    /// Description of what this criterion evaluates
+    /// </summary>
+    public string Description { get; set; } = string.Empty;
+}
+
+/// <summary>
+/// Quality standards for campaign assets
+/// </summary>
+public class QualityStandards
+{
+    /// <summary>
+    /// Required level of content accuracy
+    /// </summary>
+    public string ContentAccuracy { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Required level of brand compliance
+    /// </summary>
+    public string BrandCompliance { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Required level of legal compliance
+    /// </summary>
+    public string LegalCompliance { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Performance standards to meet
+    /// </summary>
+    public string PerformanceStandards { get; set; } = string.Empty;
+}
